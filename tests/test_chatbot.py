@@ -203,3 +203,25 @@ def test_no_api_key_in_source_tree():
     pat = re.compile(r"(sk-[A-Za-z0-9]{20,}|api[_-]?key\s*=\s*[\"'][A-Za-z0-9]{16,})")
     for f in list(root.rglob("*.py")) + list(root.rglob("*.example")):
         assert not pat.search(f.read_text(encoding="utf-8", errors="ignore")), f
+
+
+def test_store_owner_order_queries_route_and_answer():
+    for q in (
+        "What product should I order for the next 7 days?",
+        "How much will I order of P0 in S0 for next 7 days?",
+        "What quantity should I order to minimize waste and maximize profit?",
+    ):
+        r = route(q)
+        assert r.intent == "inventory", (q, r.intent)
+    e = extract_entities("How much should I order for P12 in S3 next 7 days?")
+    assert e["product_id"] == "P12" and e["store_id"] == "S3" and e["horizon"] == 7
+
+    ctx = build_ctx(with_inventory=True)
+    bot = FreshChainAssistant(ctx, llm=NoLLM())
+    ans = bot.respond("How much should I order of P0 in S0 for the next 7 days?")
+    assert ans.intent == "inventory" and ans.tool == "get_inventory_recommendations"
+    assert "Order recommendation for product P0 in store S0" in ans.text
+    assert "Forecast demand is" in ans.text
+
+    all_ans = bot.respond("What products should I order for the next 7 days?")
+    assert all_ans.intent == "inventory" and "Next 7-day order plan" in all_ans.text

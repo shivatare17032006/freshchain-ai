@@ -161,6 +161,13 @@ def get_inventory_recommendations(ctx, **params):
     pol, info = services.policy_table(ctx, p["horizon"])
     if pol is None:
         return _fail("get_inventory_recommendations", info["message"])
+    fc, _ = services.get_forecast(ctx, p["horizon"])
+    if fc is not None and len(fc):
+        fsum = fc.groupby("series_id", as_index=False)["forecast"].sum().rename(columns={"forecast": "forecast_units"})
+        pol = pol.merge(fsum, on="series_id", how="left")
+    else:
+        pol = pol.copy()
+        pol["forecast_units"] = pol["mean_daily_forecast"] * p["horizon"]
     pol = _subset(pol, p)
     if pol.empty:
         return _no_match("get_inventory_recommendations", p)
@@ -170,9 +177,9 @@ def get_inventory_recommendations(ctx, **params):
     if not have.any():
         t = pol.sort_values("mean_daily_forecast", ascending=False)
         s = ("No on-hand inventory has been supplied, so order quantities cannot be calculated (sales history is not stock). "
-             f"Showing policy parameters (safety stock, reorder point, order-up-to level) for the {min(p['top_n'], len(t))} highest-demand series.")
+             f"Showing policy parameters (safety stock, reorder point, order-up-to level) and {p['horizon']}-day forecast demand for the {min(p['top_n'], len(t))} highest-demand series.")
         return _result("get_inventory_recommendations", s, "calculated", "Forecast + inventory policy formulas",
-                       tables={"Inventory policy (units)": _fmt(t, ["store_id", "product_id", "mean_daily_forecast", "safety_stock", "reorder_point", "order_up_to_level"], p["top_n"])},
+                       tables={"Inventory policy (units)": _fmt(t, ["store_id", "product_id", "forecast_units", "mean_daily_forecast", "safety_stock", "reorder_point", "order_up_to_level"], p["top_n"])},
                        limitations=lim + ["Upload an inventory file in Settings to get order quantities."], page="Inventory Optimization", units="units")
     t = pol[have]
     if p["group_by"] == "store":
@@ -181,9 +188,40 @@ def get_inventory_recommendations(ctx, **params):
         return _result("get_inventory_recommendations", s, "calculated", "Forecast + supplied inventory + policy formulas", tables={"Stores needing replenishment": a.head(p["top_n"])}, limitations=lim, page="Inventory Optimization", units="units")
     t = t.sort_values(["order_quantity", "stockout_risk"], ascending=False)
     n_order = int((t["action"] == "ORDER").sum())
-    s = f"{n_order} of {len(t)} series with supplied stock are at/below their reorder point. Showing the top {min(p['top_n'], len(t))} by order quantity."
+    cols = ["store_id", "product_id"]
+    if "product_name" in t.columns:
+        cols.append("product_name")
+    cols += ["forecast_units", "on_hand", "inventory_position", "reorder_point", "order_up_to_level", "order_quantity", "stockout_risk", "excess_units", "action"]
+    if "order_cost" in t.columns and t["order_cost"].notna().any():
+        cols.insert(cols.index("order_quantity") + 1, "order_cost")
+    if len(t) == 1:
+        r = t.iloc[0]
+        pname = f" ({r['product_name']})" if "product_name" in t.columns and r.get("product_name") else ""
+        cost_txt = f" (est. cost {r['order_cost']:,.2f})" if pd.notna(r.get("order_cost")) and r["order_quantity"] > 0 else ""
+        if r["action"] == "ORDER":
+            s = (f"Order recommendation for product {r['product_id']}{pname} in store {r['store_id']} (next {p['horizon']} days): "
+                 f"ORDER {r['order_quantity']:,.0f} units{cost_txt}. "
+                 f"Forecast demand is {r['forecast_units']:,.0f} units ({r['mean_daily_forecast']:,.1f}/day); "
+                 f"current inventory position is {r['inventory_position']:,.1f} vs reorder point {r['reorder_point']:,.1f} and order-up-to level {r['order_up_to_level']:,.1f} "
+                 f"(safety stock {r['safety_stock']:,.1f}). Pre-order stock-out risk: {r['stockout_risk']:.0%}.")
+        else:
+            s = (f"Order recommendation for product {r['product_id']}{pname} in store {r['store_id']} (next {p['horizon']} days): "
+                 f"{r['action']} (order 0 units). {r['reason']} "
+                 f"Forecast demand is {r['forecast_units']:,.0f} units ({r['mean_daily_forecast']:,.1f}/day); pre-order stock-out risk: {r['stockout_risk']:.0%}.")
+    else:
+        total_qty = float(t["order_quantity"].sum())
+        cost_sum = float(t["order_cost"].sum()) if "order_cost" in t.columns and t["order_cost"].notna().any() else None
+        cost_txt = f" (est. total cost {cost_sum:,.2f})" if cost_sum is not None and total_qty > 0 else ""
+        top_ord = t[t["order_quantity"] > 0].head(3)
+        top_txt = (" Top orders: " + "; ".join(
+            f"store {r.store_id}/product {r.product_id}" + (f" ({r.product_name})" if hasattr(r, "product_name") and r.product_name else "") +
+            f": order {r.order_quantity:,.0f} units (forecast {r.forecast_units:,.0f}, on-hand {r.on_hand:,.0f})"
+            for r in top_ord.itertuples()
+        ) + ".") if len(top_ord) else ""
+        s = (f"Next {p['horizon']}-day order plan: {n_order} of {len(t)} series need replenishment, totaling {total_qty:,.0f} units{cost_txt} "
+             f"(quantities are capped by order-up-to and shelf-life limits to avoid excess waste)." + top_txt)
     return _result("get_inventory_recommendations", s, "calculated", "Forecast + supplied inventory + policy formulas",
-                   tables={"Replenishment recommendations (units)": _fmt(t, ["store_id", "product_id", "inventory_position", "reorder_point", "order_quantity", "stockout_risk", "action"], p["top_n"])},
+                   tables={"Replenishment recommendations (units)": _fmt(t, cols, p["top_n"])},
                    limitations=lim, page="Inventory Optimization", units="units")
 
 

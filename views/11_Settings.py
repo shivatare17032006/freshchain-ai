@@ -26,6 +26,25 @@ with t1:
         st.caption("Generates 6 stores x 24 products x 180 days of clearly-labelled SYNTHETIC retail data, an illustrative inventory snapshot, and trains the 7/14/28-day models. Replaces the active dataset.")
         demo_button("settings_demo", "Build demo workspace")
     st.markdown("**Upload a demand file (CSV or Parquet)**  - validated, previewed and mapped before it replaces the active dataset. The previous dataset stays active if anything fails.")
+    if ctx.has_data:
+        c_dl1, c_dl2 = st.columns(2)
+        with c_dl1:
+            st.download_button(
+                "Download sample demand CSV (with product names)",
+                ctx.history.to_csv(index=False).encode("utf-8"),
+                file_name="sample_retail_sales.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
+        if ctx.inventory is not None and len(ctx.inventory):
+            with c_dl2:
+                st.download_button(
+                    "Download sample inventory CSV",
+                    ctx.inventory.to_csv(index=False).encode("utf-8"),
+                    file_name="sample_retail_inventory.csv",
+                    mime="text/csv",
+                    use_container_width=True,
+                )
     up = st.file_uploader("Demand file", type=["csv", "parquet"], key="hist_up")
     if up is not None:
         try:
@@ -36,8 +55,10 @@ with t1:
             st.markdown("**Column mapping**")
             c = st.columns(4)
             mapping = {}
-            spec = [("date", ("dt", "day", "ds")), ("store_id", ("store", "shop")), ("product_id", ("product", "sku", "item")), ("demand", ("sales", "sale_amount", "quantity", "units")),
-                    ("category", ("family", "first_category_id")), ("price", ()), ("promo", ("onpromotion", "activity_flag")), ("holiday", ("holiday_flag",)), ("stockout_hours", ())]
+            spec = [("date", ("dt", "day", "ds")), ("store_id", ("store", "shop")), ("store_name", ("shop_name", "outlet_name")),
+                    ("product_id", ("product", "sku", "item")), ("product_name", ("item_name", "sku_name", "title")),
+                    ("demand", ("sales", "sale_amount", "quantity", "units")), ("category", ("family", "first_category_id")),
+                    ("price", ()), ("promo", ("onpromotion", "activity_flag")), ("holiday", ("holiday_flag",)), ("stockout_hours", ())]
             for i, (canon, alts) in enumerate(spec):
                 g = guess(canon, alts)
                 mapping[canon] = c[i % 4].selectbox(canon + (" *" if canon in config.CANONICAL_REQUIRED else ""), cols, index=cols.index(g), key=f"map_{canon}")

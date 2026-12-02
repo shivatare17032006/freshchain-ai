@@ -65,6 +65,9 @@ def clean_canonical(df: pd.DataFrame, negative_policy: str = "clip") -> tuple[pd
     if "category" not in d.columns:
         d["category"] = "unknown"
     d["category"] = d["category"].fillna("unknown").astype(str)
+    str_meta = [c for c in ("product_name", "store_name") if c in d.columns]
+    for c in str_meta:
+        d[c] = d[c].fillna("").astype(str).str.strip()
 
     num_mean = [c for c in ("price", "discount") if c in d.columns]
     num_max = [c for c in ("promo", "holiday", "stockout_hours") if c in d.columns]
@@ -72,6 +75,7 @@ def clean_canonical(df: pd.DataFrame, negative_policy: str = "clip") -> tuple[pd
         d[c] = pd.to_numeric(d[c], errors="coerce")
 
     agg = {"demand": "sum", "category": "first"}
+    agg.update({c: "first" for c in str_meta})
     agg.update({c: "mean" for c in num_mean})
     agg.update({c: "max" for c in num_max})
     before = len(d)
@@ -90,7 +94,7 @@ def clean_canonical(df: pd.DataFrame, negative_policy: str = "clip") -> tuple[pd
     rep["imputed_rows"] = int(full["is_imputed"].sum())
     full = full.sort_values(KEYS + ["date"]).reset_index(drop=True)
 
-    static_fill = ["category"] + num_mean
+    static_fill = ["category"] + str_meta + num_mean
     full[static_fill] = full.groupby(KEYS, sort=False)[static_fill].ffill()
     full[static_fill] = full.groupby(KEYS, sort=False)[static_fill].bfill()
     full["category"] = full["category"].fillna("unknown")
@@ -98,7 +102,7 @@ def clean_canonical(df: pd.DataFrame, negative_policy: str = "clip") -> tuple[pd
     for c in num_max:
         full[c] = full[c].fillna(0.0)
     full["series_id"] = full["store_id"] + "|" + full["product_id"]
-    cols = ["series_id"] + KEYS + ["category", "date", "demand"] + num_mean + num_max + ["is_imputed"]
+    cols = ["series_id"] + KEYS + str_meta + ["category", "date", "demand"] + num_mean + num_max + ["is_imputed"]
     full = full[cols]
     rep.update(rows_out=int(len(full)), series=int(full["series_id"].nunique()),
                date_min=str(full["date"].min().date()), date_max=str(full["date"].max().date()))

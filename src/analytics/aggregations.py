@@ -55,7 +55,8 @@ def heatmap_matrix(df: pd.DataFrame, top_stores: int = 25, top_products: int = 2
 
 
 def product_ranking(df: pd.DataFrame, n: int = 10, ascending: bool = False) -> pd.DataFrame:
-    g = df.groupby(["product_id", "category"], as_index=False)["demand"].sum().rename(columns={"demand": "total_demand"})
+    keys = ["product_id", "product_name", "category"] if "product_name" in df.columns else ["product_id", "category"]
+    g = df.groupby(keys, as_index=False)["demand"].sum().rename(columns={"demand": "total_demand"})
     return g.sort_values("total_demand", ascending=ascending).head(n).reset_index(drop=True)
 
 

@@ -20,10 +20,11 @@ INTENT_PATTERNS = [
     ("bias", r"\bbias\b|\bover[- ]?forecast|\bunder[- ]?forecast"),
     ("compare_accuracy", r"\b(compare|comparison|accuracy|accurate|error)\b|\bwhich .*\b(best|worst) (forecast|model)"),
     ("model_summary", r"\b(model|evaluation|backtest|performance)\b.*\b(summar|latest|results?|evaluation)\b|\bsummari[sz]e\b.*\bmodel\b|\blatest model\b"),
+    ("inventory", r"\b(how much|what quantity|how many)\b.*\border\b|\b(what|which)\s+(products?|items?|skus?|stock)\b.*\border\b|\b(should|will)\s+(i|we)\s+order\b"),
     ("waste", r"\b(excess|waste|wastage|overstock|over-stock|spoil|expir)"),
     ("replenish_stores", r"\bwhich stores?\b.*\b(replenish|reorder|restock|order)|\bstores?\b.*\bneed\b.*\b(replenish|reorder|restock|order)"),
     ("stockout", r"\b(stock[- ]?outs?|out of stock|shortage|running out)\b"),
-    ("inventory", r"\b(replenish|reorder|restock|inventory|order quantity|safety stock|how much (should|to) order)\b"),
+    ("inventory", r"\b(replenish|reorder|restock|inventory|order quantity|safety stock|order recommendation|recommended order|to order)\b"),
     ("top_products", r"\b(top|best|worst|lowest|highest|bottom)\b.*\b(products?|sellers?|selling|demand|sales|skus?)\b"),
     ("dataset", r"\b(dataset|data summary|how much data|date range|what data|data available)\b"),
     ("forecast", r"\b(forecast|predict|projection|expected demand|demand)\b"),
@@ -94,6 +95,14 @@ def extract_entities(text: str) -> dict:
         if m:
             tok = (m.group(1) or m.group(2)).strip()
             ent[key] = tok if tok.isdigit() or m.group(1) else tok.upper()
+    if "store_id" not in ent:
+        m = re.search(r"\b(S\d{1,4})\b", text, re.I)
+        if m:
+            ent["store_id"] = m.group(1).upper()
+    if "product_id" not in ent:
+        m = re.search(r"\b(P\d{1,5})\b", text, re.I)
+        if m:
+            ent["product_id"] = m.group(1).upper()
     m = re.search(r"\btop\s+(\d+)\b", t)
     if m:
         ent["top_n"] = min(int(m.group(1)), 50)

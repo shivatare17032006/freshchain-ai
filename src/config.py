@@ -119,3 +119,28 @@ def llm_settings() -> LLMSettings:
         model=os.environ.get("LLM_MODEL", "").strip() or default_model,
         timeout=float(os.environ.get("LLM_TIMEOUT_SECONDS", "20")),
     )
+
+
+DEFAULT_PLAN_PRICES = {"monthly_inr": 999.0, "yearly_inr": 9999.0}
+
+
+@dataclass(frozen=True)
+class RazorpaySettings:
+    key_id: str
+    key_secret: str
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.key_id and self.key_secret)
+
+    @property
+    def is_test_mode(self) -> bool:
+        return self.key_id.startswith("rzp_test_")
+
+
+def razorpay_settings() -> RazorpaySettings:
+    """Read Razorpay settings from environment/.env at call time."""
+    return RazorpaySettings(
+        key_id=os.environ.get("RAZORPAY_KEY_ID", "").strip(),
+        key_secret=os.environ.get("RAZORPAY_KEY_SECRET", "").strip(),
+    )

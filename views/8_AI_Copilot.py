@@ -65,8 +65,8 @@ def typewriter(text: str):
         time.sleep(0.012)
 
 
-STARTERS = ["What is the forecast demand for the next seven days?", "Which stores need replenishment?", "Which products carry the highest waste risk, and why?",
-            "Summarize the latest model evaluation", "What happens if supplier lead time increases by two days for product 12 in store 3?", "Compare forecast accuracy across categories"]
+STARTERS = ["How much should I order for the next 7 days?", "Which stores need replenishment?", "Which products carry the highest waste risk, and why?",
+            "How much should I order of product 12 in store 3 for the next 7 days?", "What happens if supplier lead time increases by two days for product 12 in store 3?", "Compare forecast accuracy across categories"]
 def ask(q: str):
     S["log"].append({"role": "user", "text": q})
     S["await"] = True

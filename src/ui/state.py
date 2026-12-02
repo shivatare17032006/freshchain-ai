@@ -58,9 +58,21 @@ def render_filters(ctx: AppContext) -> dict:
     else:
         d0 = d1 = dr
     cats = sb.multiselect("Product family / category", sorted(h["category"].unique()), key="flt_cats")
-    stores = sb.multiselect("Store", sorted(h["store_id"].unique()), key="flt_stores")
+    s_labels = dict(h[["store_id", "store_name"]].drop_duplicates().values) if "store_name" in h.columns else {}
+    stores = sb.multiselect(
+        "Store",
+        sorted(h["store_id"].unique()),
+        format_func=lambda s: f"{s} — {s_labels[s]}" if s_labels.get(s) else s,
+        key="flt_stores",
+    )
     pool = h if not cats else h[h["category"].isin(cats)]
-    products = sb.multiselect("Product", sorted(pool["product_id"].unique()), key="flt_products")
+    p_labels = dict(pool[["product_id", "product_name"]].drop_duplicates().values) if "product_name" in pool.columns else {}
+    products = sb.multiselect(
+        "Product",
+        sorted(pool["product_id"].unique()),
+        format_func=lambda p: f"{p} — {p_labels[p]}" if p_labels.get(p) else p,
+        key="flt_products",
+    )
     labels = {k: f"{k} days" + ("" if k in ctx.trained_horizons else " (no model)") for k in config.HORIZONS}
     horizon = sb.selectbox("Forecast horizon", list(config.HORIZONS), format_func=lambda k: labels[k], key="flt_h",
                            help="Horizons without a trained model are not supported by the available history.")

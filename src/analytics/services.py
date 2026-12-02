@@ -79,6 +79,12 @@ def policy_table(ctx: AppContext, horizon: int) -> tuple[pd.DataFrame | None, di
         return None, info
     sm = sigma_map(ctx, info["serving_model_horizon"])
     t = recommend_batch(fc, sm, ctx.settings, ctx.inventory)
+    if ctx.has_data and "product_name" in ctx.history.columns and "product_id" in t.columns:
+        pmap = ctx.history[["product_id", "product_name"]].drop_duplicates().set_index("product_id")["product_name"].to_dict()
+        t["product_name"] = t["product_id"].map(pmap).fillna("")
+    if ctx.has_data and "store_name" in ctx.history.columns and "store_id" in t.columns:
+        smap = ctx.history[["store_id", "store_name"]].drop_duplicates().set_index("store_id")["store_name"].to_dict()
+        t["store_name"] = t["store_id"].map(smap).fillna("")
     return t, info
 
 

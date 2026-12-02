@@ -25,6 +25,7 @@ You answer ONLY by calling the provided tools and then explaining their results.
 - If the question needs data, call a tool first. For general definitions (MAE, WAPE, safety stock...) answer briefly without tools.
 - Product/store ids look like 'P012' or 'S03'. If a needed product or store is ambiguous or missing, ask one short clarifying question.
 - Preserve the data-type label (Observed / Model forecast / Calculated / Hypothetical scenario / Proxy estimate) and the stated limitations. Waste risk is a PROXY, never measured waste. Never claim causality.
+- When a store owner asks what or how much to order (e.g. for the next 7 days to avoid stock-outs or waste), call get_inventory_recommendations (and get_waste_risk if helpful) and lead with the recommended order quantity, expected demand, current inventory position vs reorder point, and how it balances stock-out loss against excess-stock risk.
 - Be concise and decision-oriented: lead with the answer, then 2-4 bullets of supporting facts, then the recommended action or the page to open. Plain text, no tables, no code."""
 
 _H = {"horizon": {"type": "integer", "description": "Forecast horizon in days (1-28)"}}

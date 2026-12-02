@@ -166,8 +166,8 @@ class FreshChainAssistant:
         return reply
 
     # ------------------------------------------------------------------------------------------
-    def _resolve_ids(self, e: dict) -> dict:
-        """Map loose ids ('3', 'p12') onto the dataset's real ids ('S03', 'P012') when the match is unambiguous."""
+    def _resolve_ids(self, e: dict, message: str = "") -> dict:
+        """Map loose ids ('3', 'p12') onto the dataset's real ids ('S03', 'P012') and match category names."""
         h = self.ctx.history if self.ctx.has_data else None
         if h is None:
             return e
@@ -184,10 +184,27 @@ class FreshChainAssistant:
                 hits = [k for k in known if re.sub(r"\D", "", k) and int(re.sub(r"\D", "", k)) == int(digits)]
                 if len(hits) == 1:
                     out[key] = hits[0]
+        if "category" not in out and message and "category" in h.columns:
+            msg_low = message.lower()
+            cats = [c for c in h["category"].dropna().astype(str).unique() if re.search(rf"\b{re.escape(c.lower())}\b", msg_low)]
+            if len(cats) == 1:
+                out["category"] = cats[0]
+        if "product_id" not in out and message and "product_name" in h.columns:
+            msg_low = message.lower()
+            pnames = h[["product_id", "product_name"]].dropna().drop_duplicates()
+            hits = [r.product_id for r in pnames.itertuples() if r.product_name and r.product_name.lower() in msg_low]
+            if len(hits) == 1:
+                out["product_id"] = hits[0]
+        if "store_id" not in out and message and "store_name" in h.columns:
+            msg_low = message.lower()
+            snames = h[["store_id", "store_name"]].dropna().drop_duplicates()
+            hits = [r.store_id for r in snames.itertuples() if r.store_name and r.store_name.lower() in msg_low]
+            if len(hits) == 1:
+                out["store_id"] = hits[0]
         return out
 
-    def _run(self, intent: str, e: dict):
-        e = self._resolve_ids(e)
+    def _run(self, intent: str, e: dict, message: str = ""):
+        e = self._resolve_ids(e, message)
         h = e.get("horizon", 7)
         common = {k: e[k] for k in ("store_id", "product_id", "category") if k in e}
         if intent == "forecast":
@@ -300,7 +317,7 @@ class FreshChainAssistant:
             return Reply("I can't map that to an analysis I can run reliably. " + HELP_TEXT, clarification=False)
         if routed.clarification:
             return Reply(routed.clarification, clarification=True)
-        result = self._run(intent, ent)
+        result = self._run(intent, ent, message)
         if not result["ok"]:
             if result.get("clarification"):
                 return Reply(result["clarification"], clarification=True, tool=result["tool"])
